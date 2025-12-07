@@ -1,0 +1,500 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Living Soulmate v9.0 🧬🐱</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+            cursor: default; /* 默认鼠标 */
+            transition: background 1.5s;
+        }
+        /* 激光笔模式下的鼠标 */
+        body.laser-cursor { cursor: none; } 
+
+        canvas { display: block; }
+
+        /* UI 面板 */
+        .panel {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.85);
+            padding: 10px 15px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+            pointer-events: none;
+            transition: opacity 0.5s;
+            backdrop-filter: blur(5px);
+        }
+        #stats-panel { top: 20px; left: 20px; }
+        .stat-row { display: flex; align-items: center; font-size: 12px; color: #666; margin-bottom: 5px; }
+        .stat-bar { width: 70px; height: 6px; background: #eee; border-radius: 3px; margin-left: 8px; overflow: hidden; }
+        .fill { height: 100%; transition: width 0.5s; }
+
+        /* 按钮容器 */
+        #controls-wrapper {
+            position: absolute; bottom: 30px;
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            pointer-events: auto;
+            z-index: 10;
+        }
+        .btn-row {
+            display: flex; gap: 8px;
+            background: rgba(255,255,255,0.9);
+            padding: 8px 12px; border-radius: 50px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        button {
+            padding: 8px 14px; border: none; border-radius: 20px;
+            background: transparent; color: #555; cursor: pointer;
+            font-size: 13px; font-weight: bold; transition: all 0.2s;
+            display: flex; align-items: center; gap: 4px;
+        }
+        button:hover { transform: translateY(-2px); color: #ff6b6b; }
+        button.active { background: #ffe0e0; color: #ff4757; }
+        /* 特殊按钮 */
+        #comfortBtn { background: #fff0f0; color: #ff6b6b; }
+        #zenBtn { background: #f0f8ff; color: #4facfe; }
+
+        /* 功能层 */
+        #zen-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #2c3e50 0%, #000000 100%);
+            opacity: 0; pointer-events: none; transition: opacity 2s;
+            z-index: 50; display: flex; justify-content: center; align-items: center;
+        }
+        #zen-text { color: rgba(255,255,255,0.9); font-size: 28px; opacity: 0; transition: opacity 1s; }
+
+        #worry-box {
+            position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 20px; border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            display: none; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 100;
+        }
+        input { padding: 10px; border: 2px solid #eee; border-radius: 10px; width: 250px; outline: none; }
+        #shredBtn { background: #ff6b6b; color: white; padding: 10px; text-align: center; cursor: pointer; border-radius: 10px; }
+
+        #focus-timer {
+            position: absolute; top: 20%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 48px; font-weight: bold; color: #444; text-shadow: 2px 2px 0px white;
+            display: none; pointer-events: none;
+        }
+
+        .bubble {
+            position: absolute; background: white; padding: 12px 20px;
+            border-radius: 20px; border-bottom-left-radius: 2px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            font-size: 14px; color: #444; opacity: 0; pointer-events: none;
+            transition: all 0.5s; max-width: 220px; z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="zen-overlay"><div id="zen-text">吸气...</div></div>
+
+    <div id="stats-panel" class="panel">
+        <div class="stat-row">❤️ 心情 <div class="stat-bar"><div id="mood-bar" class="fill" style="background:#ff9a9e;width:80%"></div></div></div>
+        <div class="stat-row">⚡ 精力 <div class="stat-bar"><div id="energy-bar" class="fill" style="background:#a18cd1;width:80%"></div></div></div>
+    </div>
+
+    <div id="focus-timer">25:00</div>
+
+    <div id="worry-box">
+        <div style="font-size:14px;color:#666">输入烦恼，我帮你撕碎它：</div>
+        <input type="text" id="worryInput">
+        <div id="shredBtn">嗷呜！吃掉烦恼</div>
+        <div style="text-align:right;font-size:12px;color:#999;cursor:pointer" onclick="document.getElementById('worry-box').style.display='none'">关闭</div>
+    </div>
+
+    <div id="controls-wrapper">
+        <div class="btn-row">
+            <button id="laserBtn"><span>🔫</span>激光</button>
+            <button id="feedBtn"><span>🍖</span>投喂</button>
+            <button id="dressBtn"><span>🎀</span>换装</button>
+            <button id="sleepBtn"><span>🌙</span>睡觉</button>
+            <button id="cleanBtn"><span>🧹</span>清理</button>
+        </div>
+        <div class="btn-row">
+            <button id="focusBtn"><span>⏳</span>专注</button>
+            <button id="worryBtn"><span>🗑️</span>碎烦恼</button>
+            <button id="musicBtn"><span>🎵</span>音乐</button>
+            <button id="zenBtn"><span>🧘</span>冥想</button>
+            <button id="comfortBtn"><span>🩹</span>求安慰</button>
+        </div>
+    </div>
+
+    <div id="msg-bubble" class="bubble">...</div>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        const groundY = () => height - 50;
+
+        // --- 音频 ---
+        let audioCtx, isMusicPlaying=false, musicTimer;
+        const notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+        function playNote() {
+            if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+            if(!isMusicPlaying)return;
+            const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.type='sine';
+            const n=notes[Math.floor(Math.random()*notes.length)];
+            osc.frequency.setValueAtTime(Math.random()>0.5?n:n/2,audioCtx.currentTime);
+            gain.gain.setValueAtTime(0,audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.05,audioCtx.currentTime+0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+3);
+            osc.start(); osc.stop(audioCtx.currentTime+3);
+            musicTimer=setTimeout(playNote,2000+Math.random()*3000);
+        }
+
+        // --- 语录 ---
+        const phrases = {
+            comfort: ["累了就歇会儿，我帮你挡着。", "抱抱~ (づ｡◕‿‿◕｡)づ", "没关系，你已经很棒了。", "我在呢，一直都在。", "摸摸头，烦恼飞走啦。"],
+            daily: ["蹭蹭你~", "今天天气不错呢。", "要不要玩激光笔？", "伸个懒腰~"],
+            laser: ["抓到了！", "别跑！", "嗷呜！"],
+            drag: ["放我下来QAQ", "晕了晕了...", "起飞咯！"]
+        };
+
+        // --- 状态 ---
+        const config = { mode: 'PHYSICS', laser: false, accessories: ['无','绅士领结','小花','墨镜','皇冠','红围巾'], accIndex: 0 };
+        const gameState = { mood: 80, energy: 80, wastes: [] };
+        const mouse = { x: 0, y: 0 };
+        let items = [], particles = [], texts = [];
+
+        // --- 核心猫咪 ---
+        const neko = {
+            x: 0, y: 0, vx: 0, vy: 0,
+            w: 60, h: 50,
+            gravity: 0.5, friction: 0.92, groundDrag: 0.9,
+
+            isDragging: false,
+            state: 'IDLE', // IDLE, WALK, RUN, JUMP, SIT, SLEEP, DRAGGED, FALL, ZEN, COMFORT
+            stateTimer: 0,
+
+            breath: 0, stretch: 1, angle: 0, direction: 1,
+
+            init: function() { this.x=width/2; this.y=groundY(); },
+
+            update: function() {
+                this.breath += config.mode === 'ZEN' ? 0.015 : 0.05;
+                this.stateTimer--;
+
+                // 1. 拖拽 (物理系统核心)
+                if (this.isDragging) {
+                    this.state = 'DRAGGED';
+                    // 强制退出其他模式
+                    if(config.mode !== 'PHYSICS') setMode('PHYSICS');
+
+                    this.vx = (mouse.x - this.x) * 0.2;
+                    this.vy = (mouse.y - this.y) * 0.2;
+                    this.x += this.vx; this.y += this.vy;
+
+                    let speed = Math.sqrt(this.vx*this.vx+this.vy*this.vy);
+                    this.stretch = 1 + Math.min(speed*0.02, 0.6); // 拉长
+                    this.angle = this.vx * 0.05; // 倾斜
+
+                    if(Math.random()<0.02) chat(phrases.drag);
+                    return;
+                } else {
+                    if (this.state === 'DRAGGED') this.state = 'FALL';
+                    this.stretch += (1 - this.stretch) * 0.1;
+                    this.angle *= 0.8;
+                }
+
+                // 2. 模式逻辑
+                if (config.mode === 'ZEN') {
+                    this.state='ZEN'; this.x+=(width/2-this.x)*0.05; this.y+=(height/2+80-this.y)*0.05; this.vx=0;this.vy=0; return;
+                }
+                if (config.mode === 'COMFORT') {
+                    this.state='COMFORT'; this.x+=(width/2-this.x)*0.05; this.y+=(height-100-this.y)*0.05; this.vx=0;this.vy=0;
+                    if(this.stateTimer%200===0) chat(phrases.comfort); return;
+                }
+                if (config.mode === 'FOCUS') {
+                    let tx = width-100;
+                    if(Math.abs(this.x-tx)>10){ this.vx=(tx-this.x)*0.05; this.state='WALK'; } else { this.state='SIT'; this.vx=0; }
+                    this.direction = -1;
+                    // 依然受重力影响
+                }
+
+                // 3. 物理运动 (PHYSICS / FOCUS)
+                if (this.state !== 'SIT' && this.state !== 'SLEEP') this.vy += this.gravity;
+                if (this.y >= groundY()) {
+                    this.y = groundY(); this.vy = 0;
+                    if(this.state === 'FALL') { this.state='IDLE'; this.stretch=0.8; }
+                }
+                this.x += this.vx; this.y += this.vy;
+                this.vx *= this.state==='FALL' ? this.friction : this.groundDrag;
+
+                // 边界
+                if(this.x<50){this.x=50;this.vx*=-1;} if(this.x>width-50){this.x=width-50;this.vx*=-1;}
+
+                // 4. 激光笔逻辑
+                if (config.laser) {
+                    this.state = 'RUN';
+                    let dx = mouse.x - this.x, dy = mouse.y - this.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist > 10) { this.x += dx*0.08; this.y += dy*0.08; } // 飞天遁地追激光
+                    if(Math.random()<0.02) chat(phrases.laser);
+                    return;
+                }
+
+                // 5. 烦恼粉碎
+                if (texts.length > 0) {
+                    let t = texts[0], dx = t.x - this.x;
+                    if(Math.abs(dx)>50) { this.state='RUN'; this.vx=dx>0?8:-8; this.direction=dx>0?1:-1; }
+                    else {
+                        this.state='EAT'; this.vx=0;
+                        if(this.stateTimer<0) this.stateTimer=40;
+                        if(this.stateTimer===1) {
+                            for(let i=0;i<20;i++) createParticles(t.x,t.y,'#333');
+                            texts.shift(); chat("烦恼吃掉了！嗝~");
+                        }
+                    }
+                    return;
+                }
+
+                // 6. AI 随机行为
+                if (this.stateTimer <= 0 && config.mode === 'PHYSICS' && !config.laser) {
+                    this.decideMove();
+                }
+            },
+
+            decideMove: function() {
+                if(this.state==='SLEEP') return;
+                let r = Math.random();
+                if(items.length>0) {
+                    let item=items[0], dx=item.x-this.x;
+                    if(Math.abs(dx)<20){items.shift();this.state='EAT';this.stateTimer=60;chat("好吃！");}
+                    else{this.state='RUN';this.vx=dx>0?6:-6;this.vy=-4;this.stateTimer=30;this.direction=dx>0?1:-1;}
+                } else if(r<0.02) { this.state='JUMP';this.vy=-12;this.vx=(Math.random()-0.5)*10;this.stateTimer=60;chat("起飞！");}
+                else if(r<0.2) { this.state='WALK';this.vx=(Math.random()-0.5)*4;this.direction=this.vx>0?1:-1;this.stateTimer=100;}
+                else if(r<0.3) { this.state='SIT';this.vx=0;this.stateTimer=200;}
+                else { this.state='IDLE';this.vx=0;this.stateTimer=100; if(Math.random()<0.2) chat(phrases.daily); }
+            },
+
+            draw: function() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                if(config.mode==='ZEN') {
+                    // 冥想光环
+                    let aura = 80 + Math.sin(this.breath)*20;
+                    ctx.beginPath(); ctx.arc(0,0,aura,0,Math.PI*2);
+                    ctx.fillStyle="rgba(255,255,255,0.1)"; ctx.fill();
+                    ctx.strokeStyle="rgba(255,255,255,0.3)"; ctx.lineWidth=2; ctx.stroke();
+                    let p=Math.sin(this.breath), zt=document.getElementById('zen-text');
+                    zt.innerText = p<-0.8?"吸气...": p>0.8?"呼气...":"保持...";
+                    zt.style.opacity = 0.5+Math.abs(p)*0.5;
+                }
+
+                if(this.state==='DRAGGED') { ctx.rotate(this.angle); ctx.scale(1/this.stretch, this.stretch); }
+                else { 
+                    if(this.state==='RUN'||this.state==='WALK') ctx.translate(0, -Math.abs(Math.sin(Date.now()*0.015))*5); // 跑步颠簸
+                    if(this.direction===-1) ctx.scale(-1,1); 
+                }
+
+                // 绘制猫身体
+                this.drawTail();
+                this.drawBody();
+                this.drawPaws();
+                this.drawFace();
+                this.drawAccessory();
+
+                ctx.restore();
+            },
+
+            drawBody: function() {
+                ctx.fillStyle='#fff';
+                // 睡觉卷成团
+                if(this.state==='SLEEP') {
+                    ctx.beginPath();ctx.arc(0,10,35,0,Math.PI*2);ctx.fill();
+                } else {
+                    let h = (this.state==='SIT'||this.state==='ZEN') ? 35 : 45;
+                    if(config.mode==='ZEN') ctx.shadowBlur=20; ctx.shadowColor="white";
+                    ctx.beginPath(); ctx.ellipse(0, -h/2+20, 40, h, 0, 0, Math.PI*2); ctx.fill();
+                    ctx.shadowBlur=0;
+                }
+            },
+
+            drawFace: function() {
+                // 坐标微调
+                let fy = (this.state==='SIT'||this.state==='ZEN'||this.state==='SLEEP') ? 0 : -5;
+
+                // 耳朵
+                ctx.fillStyle='#fff';
+                ctx.beginPath(); ctx.moveTo(-30,fy-10); ctx.lineTo(-40,fy-35); ctx.lineTo(-10,fy-20); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(30,fy-10); ctx.lineTo(40,fy-35); ctx.lineTo(10,fy-20); ctx.fill();
+                ctx.fillStyle='#ffb7b2';
+                ctx.beginPath(); ctx.moveTo(-30,fy-12); ctx.lineTo(-38,fy-30); ctx.lineTo(-15,fy-20); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(30,fy-12); ctx.lineTo(38,fy-30); ctx.lineTo(15,fy-20); ctx.fill();
+
+                // 表情逻辑
+                if(this.state==='SLEEP' || config.mode==='ZEN') {
+                    // 闭眼
+                    ctx.beginPath();ctx.strokeStyle='#555';ctx.lineWidth=2;
+                    ctx.moveTo(-25,fy+5);ctx.quadraticCurveTo(-15,fy+10,-5,fy+5);
+                    ctx.moveTo(25,fy+5);ctx.quadraticCurveTo(15,fy+10,5,fy+5);ctx.stroke();
+                } else if(config.mode==='COMFORT') {
+                    // 关切
+                    ctx.fillStyle='#333'; ctx.beginPath();ctx.arc(-20,fy+5,6,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(20,fy+5,6,0,Math.PI*2);ctx.fill();
+                    ctx.beginPath();ctx.strokeStyle='#555';ctx.lineWidth=1;
+                    ctx.moveTo(-30,fy-5);ctx.lineTo(-10,fy-2); ctx.moveTo(30,fy-5);ctx.lineTo(10,fy-2); ctx.stroke();
+                } else if(config.laser) {
+                    // 猎杀眼
+                    ctx.fillStyle='#000'; ctx.beginPath();ctx.arc(-20,fy+5,8,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(20,fy+5,8,0,Math.PI*2);ctx.fill();
+                } else {
+                    // 正常
+                    ctx.fillStyle='#333'; ctx.beginPath();ctx.arc(-20,fy+5,5,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(20,fy+5,5,0,Math.PI*2);ctx.fill();
+                    ctx.fillStyle='#fff'; ctx.beginPath();ctx.arc(-22,fy+3,2,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(18,fy+3,2,0,Math.PI*2);ctx.fill();
+                }
+
+                // 嘴巴 & 腮红
+                ctx.beginPath(); ctx.strokeStyle='#555'; ctx.lineWidth=2;
+                ctx.moveTo(-3,fy+15); ctx.quadraticCurveTo(0,fy+17,3,fy+15); ctx.stroke();
+                if(config.mode!=='ZEN') {
+                    ctx.fillStyle="rgba(255,182,193,0.5)"; ctx.beginPath();ctx.arc(-30,fy+18,6,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(30,fy+18,6,0,Math.PI*2);ctx.fill();
+                }
+            },
+
+            drawPaws: function() {
+                ctx.fillStyle='#fff';
+                if(this.state==='DRAGGED') {
+                    let h=this.stretch*15;
+                    ctx.beginPath();ctx.arc(-20,20+h,8,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(20,20+h,8,0,Math.PI*2);ctx.fill();
+                    ctx.beginPath();ctx.arc(-10,40+h,8,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(10,40+h,8,0,Math.PI*2);ctx.fill();
+                } else if(config.mode==='COMFORT') {
+                    ctx.beginPath();ctx.arc(-45,20,10,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(45,20,10,0,Math.PI*2);ctx.fill();
+                    ctx.fillStyle='#ffb7b2'; ctx.beginPath();ctx.arc(-45,20,4,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(45,20,4,0,Math.PI*2);ctx.fill();
+                } else if(this.state==='SLEEP') {
+                    // 不画爪子，藏起来
+                } else {
+                    let py = (this.state==='SIT'||this.state==='ZEN')?40:35;
+                    ctx.beginPath();ctx.arc(-20,py,8,0,Math.PI*2);ctx.fill(); ctx.beginPath();ctx.arc(20,py,8,0,Math.PI*2);ctx.fill();
+                }
+            },
+
+            drawTail: function() {
+                if(this.state==='SLEEP') return; // 睡觉不画尾巴或画在身前
+                let speed = config.laser ? 20 : 5;
+                let range = config.laser ? 0.6 : 0.2;
+                ctx.save(); ctx.translate(0, 35); ctx.rotate(Math.sin(this.breath*speed)*range);
+                ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(20,-20,30,-10);
+                ctx.strokeStyle='#eee'; ctx.lineWidth=10; ctx.lineCap='round'; ctx.stroke(); ctx.restore();
+            },
+
+            drawAccessory: function() {
+                let acc = config.accessories[config.accIndex];
+                let fy = (this.state==='SIT'||this.state==='ZEN'||this.state==='SLEEP')?0:-5;
+                if(acc==='绅士领结'){ctx.fillStyle="#ff6b6b";ctx.beginPath();ctx.arc(0,35,5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(0,35);ctx.lineTo(-15,25);ctx.lineTo(-15,45);ctx.fill();ctx.beginPath();ctx.moveTo(0,35);ctx.lineTo(15,25);ctx.lineTo(15,45);ctx.fill();}
+                if(acc==='皇冠'){ctx.fillStyle="#ffd700";ctx.beginPath();ctx.moveTo(-15,fy-25);ctx.lineTo(-8,fy-18);ctx.lineTo(0,fy-30);ctx.lineTo(8,fy-18);ctx.lineTo(15,fy-25);ctx.lineTo(15,fy-10);ctx.lineTo(-15,fy-10);ctx.fill();}
+                if(config.mode==='FOCUS'){ctx.strokeStyle="#333";ctx.lineWidth=2;ctx.beginPath();ctx.arc(-20,fy+5,8,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(20,fy+5,8,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(-12,fy+5);ctx.lineTo(12,fy+5);ctx.stroke();}
+            }
+        };
+
+        // --- 系统 ---
+        function setMode(mode) {
+            config.mode = mode;
+            config.laser = (mode === 'LASER');
+            if(mode==='LASER') config.mode='PHYSICS'; // 激光也是物理模式的一种状态
+
+            document.body.classList.toggle('laser-cursor', config.laser);
+            document.getElementById('zen-overlay').style.opacity = mode==='ZEN'?0.8:0;
+            document.getElementById('focus-timer').style.display = mode==='FOCUS'?'block':'none';
+
+            if(mode==='PHYSICS') neko.state='IDLE';
+        }
+        function chat(t) {
+            const txt = Array.isArray(t) ? t[Math.floor(Math.random()*t.length)] : t;
+            const b = document.getElementById('msg-bubble');
+            b.innerText=txt; b.style.opacity=1; b.style.left=Math.min(width-200,Math.max(0,neko.x+50))+'px'; b.style.top=(neko.y-100)+'px';
+            setTimeout(()=>b.style.opacity=0, 3000);
+        }
+        function createParticles(x,y,c){for(let i=0;i<10;i++)particles.push({x,y,c,vx:(Math.random()-0.5)*10,vy:(Math.random()-0.5)*10,life:1});}
+
+        // --- 绑定事件 ---
+        document.getElementById('feedBtn').onclick=()=>{items.push({x:Math.random()*width,y:groundY()-20});};
+        document.getElementById('dressBtn').onclick=()=>{config.accIndex=(config.accIndex+1)%config.accessories.length;chat(`换上了${config.accessories[config.accIndex]}`);};
+        document.getElementById('cleanBtn').onclick=()=>{config.wastes.forEach(w=>w.remove());config.wastes=[];chat("干净了！✨");};
+
+        const laserBtn=document.getElementById('laserBtn');
+        laserBtn.onclick=()=>{
+            if(config.laser){setMode('PHYSICS');laserBtn.classList.remove('active');}
+            else{setMode('LASER');laserBtn.classList.add('active');chat("来追我呀！");}
+        };
+        const sleepBtn=document.getElementById('sleepBtn');
+        sleepBtn.onclick=()=>{
+            if(neko.state==='SLEEP'){neko.state='IDLE';sleepBtn.classList.remove('active');chat("早安！");}
+            else{neko.state='SLEEP';sleepBtn.classList.add('active');chat("晚安...zZ");}
+        };
+
+        document.getElementById('comfortBtn').onclick=()=>{setMode('COMFORT');neko.stateTimer=300;chat(phrases.comfort);};
+        document.getElementById('zenBtn').onclick=()=>{setMode(config.mode==='ZEN'?'PHYSICS':'ZEN');chat("冥想时刻...");};
+        document.getElementById('musicBtn').onclick=(e)=>{isMusicPlaying=!isMusicPlaying;e.target.classList.toggle('active');if(isMusicPlaying)playNote();else clearTimeout(musicTimer);};
+        document.getElementById('worryBtn').onclick=()=>{document.getElementById('worry-box').style.display='flex';};
+        document.getElementById('shredBtn').onclick=()=>{
+            const v=document.getElementById('worryInput').value;
+            if(v){texts.push({text:v,x:width/2,y:height/2-100});document.getElementById('worryInput').value='';document.getElementById('worry-box').style.display='none';chat("烦恼在哪里？");}
+        };
+        document.getElementById('focusBtn').onclick=(e)=>{
+            if(config.mode==='FOCUS'){setMode('PHYSICS');e.target.classList.remove('active');clearInterval(focusInterval);}
+            else{
+                setMode('FOCUS');e.target.classList.add('active');
+                let t=25*60;
+                focusInterval=setInterval(()=>{
+                    t--;let m=Math.floor(t/60).toString().padStart(2,'0'),s=(t%60).toString().padStart(2,'0');
+                    document.getElementById('focus-timer').innerText=`${m}:${s}`;
+                    if(t<=0){clearInterval(focusInterval);setMode('PHYSICS');chat("专注结束！");}
+                },1000);
+            }
+        };
+        let focusInterval;
+
+        // 交互
+        window.addEventListener('resize', ()=>{width=canvas.width=window.innerWidth;height=canvas.height=window.innerHeight;neko.init();});
+        window.addEventListener('mousedown', e=>{
+            let dx=e.clientX-neko.x, dy=e.clientY-neko.y;
+            if(Math.sqrt(dx*dx+dy*dy)<60 && config.mode==='PHYSICS') neko.isDragging=true;
+            mouse.x=e.clientX; mouse.y=e.clientY;
+        });
+        window.addEventListener('mousemove', e=>{mouse.x=e.clientX; mouse.y=e.clientY;});
+        window.addEventListener('mouseup', ()=>{neko.isDragging=false;});
+
+        width=canvas.width=window.innerWidth;height=canvas.height=window.innerHeight;neko.init();
+
+        function animate() {
+            ctx.clearRect(0,0,width,height);
+            if(config.mode!=='ZEN'){ctx.beginPath();ctx.moveTo(0,groundY());ctx.lineTo(width,groundY());ctx.strokeStyle="#ddd";ctx.stroke();}
+
+            // 激光点
+            if(config.laser){ctx.beginPath();ctx.arc(mouse.x,mouse.y,5,0,Math.PI*2);ctx.fillStyle="red";ctx.fill();}
+
+            items.forEach(i=>{ctx.font="30px Arial";ctx.fillText("🍖",i.x-15,i.y);});
+            texts.forEach(t=>{ctx.font="24px Microsoft YaHei";ctx.fillStyle="#333";ctx.textAlign="center";ctx.fillText(t.text,t.x,t.y);});
+
+            neko.update();
+            neko.draw();
+
+            for(let i=particles.length-1;i>=0;i--){
+                let p=particles[i];ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);
+                p.x+=p.vx;p.y+=p.vy;p.life-=0.05;if(p.life<=0)particles.splice(i,1);
+            }
+            ctx.globalAlpha=1;
+            requestAnimationFrame(animate);
+        }
+        animate();
+        chat("我是v9.0终极版！会跑会跳还会安慰你哦~ ❤️");
+
+    </script>
+</body>
+</html>
